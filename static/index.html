@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Климант контроль</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 20px; background: #f5f5f5; }
+    .dashboard { display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 20px; }
+    .card { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); flex: 1; min-width: 150px; }
+    .card h3 { margin: 0 0 5px; color: #555; font-size: 14px; }
+    .card .val { font-size: 24px; font-weight: bold; }
+    .actuator { display: inline-block; padding: 5px 10px; border-radius: 4px; margin: 3px; font-weight: bold; }
+    .on { background: #4caf50; color: white; }
+    .off { background: #e0e0e0; color: #666; }
+    canvas { background: white; padding: 10px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+  </style>
+</head>
+<body>
+  <h2>Панель контроля</h2>
+  <div class="dashboard">
+    <div class="card"><h3>Температура</h3><div class="val" id="t">--</div></div>
+    <div class="card"><h3>Влажность</h3><div class="val" id="h">--</div></div>
+    <div class="card"><h3>ПИД-выход</h3><div class="val" id="pid">--</div></div>
+    <div class="card"><h3>Исполнительные механизмы</h3>
+      <span id="heater" class="actuator off">Нагрев</span>
+      <span id="cooler" class="actuator off">Охлаждение</span>
+      <span id="fan" class="actuator off">Вентиляция</span>
+    </div>
+  </div>
+  <canvas id="chart" height="120"></canvas>
+
+  <script>
+    const ctx = document.getElementById('chart').getContext('2d');
+    const chart = new Chart(ctx, {
+      type: 'line',
+      data: { labels: [], datasets: [{ label: 'Температура, °C', data: [], borderColor: '#e53935', tension: 0.3 }] },
+      options: { animation: false, scales: { y: { min: 15, max: 30 } } }
+    });
+
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onmessage = (e) => {
+      const d = JSON.parse(e.data);
+      document.getElementById('t').innerText = d.t + '°C';
+      document.getElementById('h').innerText = d.h + '%';
+      document.getElementById('pid').innerText = d.pid + '%';
+
+      const updateAct = (id, val) => {
+        const el = document.getElementById(id);
+        el.className = `actuator ${val ? 'on' : 'off'}`;
+      };
+      updateAct('heater', d.heater); updateAct('cooler', d.cooler); updateAct('fan', d.fan);
+
+      chart.data.labels.push(d.ts);
+      chart.data.datasets[0].data.push(d.t);
+      if(chart.data.labels.length > 40) {
+        chart.data.labels.shift(); chart.data.datasets[0].data.shift();
+      }
+      chart.update();
+    };
+  </script>
+</body>
+</html>
